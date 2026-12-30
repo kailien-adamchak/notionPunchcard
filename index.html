@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habit Punchcard</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --card: #fbfaf8;
+    --text: #37352f;
+    --muted: #787774;
+    --line: #e3e2e0;
+    --hole: #ffffff;
+    --punch: #2383e2;
+    --on-punch: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191919;
+      --card: #202020;
+      --text: #d4d4d4;
+      --muted: #9b9b9b;
+      --line: #373737;
+      --hole: #191919;
+      --punch: #529cca;
+      --on-punch: #191919;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  body { padding: 12px; display: flex; justify-content: center; }
+
+  .card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px 14px;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  h1 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 0 -4px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    outline: none;
+    cursor: text;
+  }
+  h1:hover, h1:focus { background: var(--line); }
+  .streak { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .streak b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+  .hole {
+    aspect-ratio: 1;
+    width: 100%;
+    border-radius: 50%;
+    border: 1.5px dashed var(--line);
+    background: var(--hole);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    padding: 0;
+    transition: transform .12s ease, background .12s ease, border-color .12s ease;
+  }
+  .hole:hover:not(:disabled) { border-color: var(--punch); }
+  .hole:focus-visible { outline: 2px solid var(--punch); outline-offset: 2px; }
+  .hole.today { border-style: solid; border-color: var(--punch); color: var(--text); font-weight: 600; }
+  .hole.punched {
+    background: var(--punch);
+    border: 1.5px solid var(--punch);
+    color: var(--on-punch);
+    font-weight: 600;
+  }
+  .hole.pop { animation: pop .22s ease; }
+  .hole:disabled { opacity: .35; cursor: default; }
+  @keyframes pop { 50% { transform: scale(.82); } }
+
+  footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  footer button {
+    font: inherit;
+    color: var(--muted);
+    background: none;
+    border: none;
+    padding: 4px 6px;
+    margin-right: -6px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  footer button:hover { background: var(--line); color: var(--text); }
+  footer button.confirm { color: #eb5757; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <header>
+      <h1 id="name" contenteditable="true" spellcheck="false" title="Click to rename"></h1>
+      <div class="streak"><b id="streak">0</b> day streak</div>
+    </header>
+    <div class="grid" id="grid"></div>
+    <footer>
+      <span id="progress"></span>
+      <button id="reset" type="button">New card</button>
+    </footer>
+  </main>
+
+<script>
+  const KEY = 'notionPunchcard.v1';
+  const LEN = 30;
+
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+  const today = () => iso(new Date());
+
+  function freshCard(name) {
+    return { name: name || 'My habit', start: today(), punches: [] };
+  }
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && s.start && Array.isArray(s.punches)) return s;
+    } catch (e) {}
+    return freshCard();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  let state = load();
+
+  function currentStreak() {
+    const set = new Set(state.punches);
+    let d = today();
+    if (!set.has(d)) d = addDays(d, -1); // today isn't over yet, so the streak is still alive
+    let n = 0;
+    while (set.has(d)) { n++; d = addDays(d, -1); }
+    return n;
+  }
+
+  const grid = document.getElementById('grid');
+  const nameEl = document.getElementById('name');
+
+  function render(popDate) {
+    const t = today();
+    const set = new Set(state.punches);
+    grid.innerHTML = '';
+    for (let i = 0; i < LEN; i++) {
+      const date = addDays(state.start, i);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hole';
+      b.textContent = i + 1;
+      b.dataset.date = date;
+      const label = parse(date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      b.title = label;
+      b.setAttribute('aria-label', `Day ${i + 1}, ${label}`);
+      if (set.has(date)) { b.classList.add('punched'); b.setAttribute('aria-pressed', 'true'); }
+      else b.setAttribute('aria-pressed', 'false');
+      if (date === t) b.classList.add('today');
+      if (date > t) b.disabled = true;
+      if (date === popDate) b.classList.add('pop');
+      grid.appendChild(b);
+    }
+    if (document.activeElement !== nameEl) nameEl.textContent = state.name;
+    document.getElementById('streak').textContent = currentStreak();
+    const done = state.punches.filter(d => d >= state.start && d <= addDays(state.start, LEN - 1)).length;
+    const over = t > addDays(state.start, LEN - 1);
+    document.getElementById('progress').textContent =
+      over ? `Card finished · ${done} / ${LEN} days` : `${done} / ${LEN} days`;
+  }
+
+  grid.addEventListener('click', e => {
+    const b = e.target.closest('.hole');
+    if (!b || b.disabled) return;
+    const d = b.dataset.date;
+    const i = state.punches.indexOf(d);
+    if (i === -1) state.punches.push(d); else state.punches.splice(i, 1);
+    save();
+    render(d);
+  });
+
+  nameEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); nameEl.blur(); }
+  });
+  nameEl.addEventListener('blur', () => {
+    state.name = nameEl.textContent.trim() || 'My habit';
+    save();
+    render();
+  });
+
+  // Two-click reset (Notion embeds can block confirm() dialogs)
+  const resetBtn = document.getElementById('reset');
+  let resetTimer;
+  resetBtn.addEventListener('click', () => {
+    if (!resetBtn.classList.contains('confirm')) {
+      resetBtn.classList.add('confirm');
+      resetBtn.textContent = 'Click again to start over';
+      resetTimer = setTimeout(() => {
+        resetBtn.classList.remove('confirm');
+        resetBtn.textContent = 'New card';
+      }, 3000);
+      return;
+    }
+    clearTimeout(resetTimer);
+    resetBtn.classList.remove('confirm');
+    resetBtn.textContent = 'New card';
+    state = freshCard(state.name);
+    save();
+    render();
+  });
+
+  // Roll over to the next day if the page stays open past midnight
+  let lastDay = today();
+  setInterval(() => { if (today() !== lastDay) { lastDay = today(); render(); } }, 60000);
+
+  render();
+</script>
+</body>
+</html>
