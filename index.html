@@ -42,9 +42,17 @@
     color: var(--ink);
   }
 
-  .paper {
+  .wrap {
     width: 100%;
     max-width: 560px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end; /* button sits at the bottom right */
+    gap: 14px;
+  }
+
+  .paper {
+    width: 100%;
     background: var(--paper);
     border-radius: 16px;
     box-shadow: var(--shadow);
@@ -79,6 +87,8 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 2% 1%;
+    width: 76%;      /* star size: smaller number = smaller stars */
+    margin: 0 auto;
   }
   .star {
     aspect-ratio: 1;
@@ -91,26 +101,22 @@
     -webkit-tap-highlight-color: transparent;
   }
   .star:focus-visible { outline: 2px dashed var(--ink); outline-offset: -4px; }
-  .star svg { width: 100%; height: 100%; display: block; overflow: visible; }
-  .star path {
-    fill: none;
-    stroke: var(--ink);
-    stroke-linejoin: round;
-    stroke-linecap: round;
-    transition: fill .15s ease;
-  }
-  .star path.main { stroke-width: 5; }
-  .star path.echo { stroke-width: 2.2; opacity: .85; }
-  .star.punched path.main { fill: var(--punch); }
 
-  .star.reward path { stroke: var(--reward); }
-  .star.reward.punched path.main { fill: var(--reward); }
-
-  .star.pop svg { animation: pop .28s ease; }
-  @keyframes pop {
-    40% { transform: scale(.78) rotate(-6deg); }
-    100% { transform: scale(1) rotate(0); }
+  /* Your Procreate drawings are used as stencils, so the colors
+     above decide what color the lines and scribble fill are. */
+  .art { position: relative; display: block; width: 100%; height: 100%; }
+  .art span {
+    position: absolute;
+    inset: 0;
+    -webkit-mask: var(--img) center / contain no-repeat;
+            mask: var(--img) center / contain no-repeat;
   }
+  .art .outline { background: var(--ink); }
+  .art .fill { background: var(--punch); opacity: 0; }
+  .star.punched .fill { opacity: 1; }
+
+  .star.reward .outline,
+  .star.reward .fill { background: var(--reward); }
 
   .reward-line {
     text-align: center;
@@ -121,7 +127,7 @@
   }
   .reward-line .label { font-weight: 700; }
   .done .reward-line { animation: wiggle .6s ease 2; }
-  .done .star.reward svg { animation: twinkle 1.2s ease-in-out infinite; }
+  .done .star.reward .art { animation: twinkle 1.2s ease-in-out infinite; }
   @keyframes wiggle {
     25% { transform: rotate(-3deg); }
     75% { transform: rotate(3deg); }
@@ -131,24 +137,25 @@
   }
 
   .reset {
-    position: absolute;
-    right: 10px;
-    bottom: 6px;
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
     color: var(--ink);
-    opacity: .45;
-    background: none;
-    border: none;
-    padding: 2px 6px;
-    border-radius: 6px;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    border-radius: 8px;
+    /* the font has extra room below the letters, so a little more
+       padding on top keeps the text visually centered */
+    padding: calc(6px + .22em) 14px calc(6px - .22em);
     cursor: pointer;
   }
-  .reset:hover { opacity: .9; background: var(--hover); }
-  .reset.confirm { opacity: 1; }
+  .reset:hover { background: #f0ece3; }
+  .reset:active { transform: translateY(1px); }
+  .reset:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
+  .reset.confirm { background: var(--ink); color: var(--paper); }
 </style>
 </head>
 <body>
+<div class="wrap">
   <main class="paper" id="paper">
     <div class="card">
       <h1 id="title" class="editable" contenteditable="true" spellcheck="false" title="Click to rename"></h1>
@@ -156,44 +163,21 @@
       <p class="reward-line"><span class="label">reward:</span>
         <span id="reward" class="editable" contenteditable="true" spellcheck="false" title="Click to change the reward"></span></p>
     </div>
-    <button class="reset" id="reset" type="button">new card</button>
   </main>
+  <button class="reset" id="reset" type="button">new card</button>
+</div>
 
 <script>
   const KEY = 'notionPunchcard.v2';
   const COUNT = 10;
   const DEFAULTS = { title: 'post on instagram', reward: 'placeholder reward', punched: [] };
 
-  // Small seeded random generator, so the hand-drawn wobble looks the same every visit
-  function rng(seed) {
-    return () => {
-      seed = (seed * 1664525 + 1013904223) % 4294967296;
-      return seed / 4294967296;
-    };
-  }
-
-  // ---- Hand-drawn star shapes ----
-  function starPoints(r) {
-    const tilt = -90 + (r() - 0.5) * 26;
-    const pts = [];
-    for (let i = 0; i < 10; i++) {
-      const outer = i % 2 === 0;
-      const rad = outer ? 41 + r() * 7 : 15 + r() * 6;
-      const a = (tilt + i * 36 + (r() - 0.5) * 12) * Math.PI / 180;
-      pts.push([50 + rad * Math.cos(a), 52 + rad * Math.sin(a)]);
-    }
-    return pts;
-  }
-  const toPath = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L') + ' Z';
-  function starSVG(i) {
-    const r = rng(i * 7919 + 17);
-    const pts = starPoints(r);
-    // a second, slightly shifted pass makes it look like a doubled marker line
-    const echo = pts.map(([x, y]) => [x + (r() - 0.5) * 3.5, y + (r() - 0.5) * 3.5]);
-    return `<svg viewBox="0 0 100 100" aria-hidden="true">
-      <path class="main" d="${toPath(pts)}"/>
-      <path class="echo" d="${toPath(echo)}"/>
-    </svg>`;
+  // ---- Your hand-drawn stars (stars/StarN_outline.png and stars/StarN_fill.png) ----
+  function starArt(n) {
+    return `<span class="art" aria-hidden="true">
+      <span class="fill" style="--img: url('stars/Star${n}_fill.png')"></span>
+      <span class="outline" style="--img: url('stars/Star${n}_outline.png')"></span>
+    </span>`;
   }
 
   // ---- Saving ----
@@ -219,17 +203,16 @@
     b.type = 'button';
     b.className = 'star' + (i === COUNT - 1 ? ' reward' : '');
     b.dataset.i = i;
-    b.innerHTML = starSVG(i);
+    b.innerHTML = starArt(i + 1);
     starsEl.appendChild(b);
   }
 
-  function render(popIndex) {
+  function render() {
     const set = new Set(state.punched);
     starsEl.querySelectorAll('.star').forEach(b => {
       const i = +b.dataset.i;
       const on = set.has(i);
       b.classList.toggle('punched', on);
-      b.classList.toggle('pop', i === popIndex);
       b.setAttribute('aria-pressed', on);
       b.setAttribute('aria-label', `Star ${i + 1}${i === COUNT - 1 ? ' (reward)' : ''}`);
     });
@@ -245,7 +228,7 @@
     const at = state.punched.indexOf(i);
     if (at === -1) state.punched.push(i); else state.punched.splice(at, 1);
     save();
-    render(i);
+    render();
   });
 
   // Editable title and reward
