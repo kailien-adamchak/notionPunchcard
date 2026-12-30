@@ -3,245 +3,284 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Habit Punchcard</title>
+<title>Punchcard</title>
 <style>
+  /* ---- Your font ----
+     Put your font file in the "fonts" folder and rename it to
+     "my-font" (keep its ending), for example:
+       fonts/my-font.ttf   or   fonts/my-font.otf   or   fonts/my-font.woff2
+     The browser uses whichever one it finds. Until a file is there,
+     the card uses your computer's normal font. */
+  @font-face {
+    font-family: "TAYBang!";
+    src: url("fonts/TayBang!.woff2") format("woff2"),
+         url("fonts/TayBang!.woff") format("woff"),
+         url("fonts/TayBang!.otf") format("opentype");
+    font-display: swap;
+  }
+
+  /* ---- Colors: change these to restyle the card ---- */
   :root {
-    --bg: #ffffff;
-    --card: #fbfaf8;
-    --text: #37352f;
-    --muted: #787774;
-    --line: #e3e2e0;
-    --hole: #ffffff;
-    --punch: #2383e2;
-    --on-punch: #ffffff;
+    --paper: #fbf8f1;      /* off-white card */
+    --shadow: 0 1px 2px rgba(40, 30, 20, .10), 0 6px 18px rgba(40, 30, 20, .14);
+    --hover: rgba(0, 0, 0, .05);
+    --ink: #1c1418;        /* marker lines, stars, text */
+    --punch: #1c1418;      /* fill of a punched star */
+    --reward: #f4b400;     /* the last (reward) star */
+    --hand: "My Font", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #191919;
-      --card: #202020;
-      --text: #d4d4d4;
-      --muted: #9b9b9b;
-      --line: #373737;
-      --hole: #191919;
-      --punch: #529cca;
-      --on-punch: #191919;
-    }
-  }
+
   * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  html, body { margin: 0; background: transparent; }
+  body {
+    display: flex;
+    justify-content: center;
+    padding: 16px 20px 28px; /* room for the shadow */
+    font-family: var(--hand);
+    font-synthesis: none; /* no fake bold if your font has only one weight */
+    color: var(--ink);
   }
-  body { padding: 12px; display: flex; justify-content: center; }
+
+  .paper {
+    width: 100%;
+    max-width: 560px;
+    background: var(--paper);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 6%;
+    position: relative;
+  }
 
   .card {
-    width: 100%;
-    max-width: 400px;
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 16px 18px 14px;
+    position: relative;
+    padding: 0 2%;
   }
 
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
-  h1 {
-    font-size: 16px;
-    font-weight: 600;
-    margin: 0 0 0 -4px;
-    padding: 2px 4px;
-    border-radius: 4px;
+  .editable {
     outline: none;
+    border-radius: 6px;
     cursor: text;
+    padding: 0 .2em;
   }
-  h1:hover, h1:focus { background: var(--line); }
-  .streak { font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .streak b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .editable:hover, .editable:focus { background: var(--hover); }
 
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 10px;
+  h1 {
+    text-align: center;
+    font-weight: 700;
+    font-size: clamp(22px, 7vw, 40px);
+    line-height: 1.1;
+    margin: 0 auto 4%;
+    width: fit-content;
+    max-width: 100%;
   }
-  .hole {
+
+  .stars {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2% 1%;
+  }
+  .star {
     aspect-ratio: 1;
     width: 100%;
-    border-radius: 50%;
-    border: 1.5px dashed var(--line);
-    background: var(--hole);
-    color: var(--muted);
-    font: inherit;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
     padding: 0;
-    transition: transform .12s ease, background .12s ease, border-color .12s ease;
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-radius: 50%;
+    -webkit-tap-highlight-color: transparent;
   }
-  .hole:hover:not(:disabled) { border-color: var(--punch); }
-  .hole:focus-visible { outline: 2px solid var(--punch); outline-offset: 2px; }
-  .hole.today { border-style: solid; border-color: var(--punch); color: var(--text); font-weight: 600; }
-  .hole.punched {
-    background: var(--punch);
-    border: 1.5px solid var(--punch);
-    color: var(--on-punch);
-    font-weight: 600;
+  .star:focus-visible { outline: 2px dashed var(--ink); outline-offset: -4px; }
+  .star svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .star path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    transition: fill .15s ease;
   }
-  .hole.pop { animation: pop .22s ease; }
-  .hole:disabled { opacity: .35; cursor: default; }
-  @keyframes pop { 50% { transform: scale(.82); } }
+  .star path.main { stroke-width: 5; }
+  .star path.echo { stroke-width: 2.2; opacity: .85; }
+  .star.punched path.main { fill: var(--punch); }
 
-  footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 14px;
-    font-size: 12px;
-    color: var(--muted);
+  .star.reward path { stroke: var(--reward); }
+  .star.reward.punched path.main { fill: var(--reward); }
+
+  .star.pop svg { animation: pop .28s ease; }
+  @keyframes pop {
+    40% { transform: scale(.78) rotate(-6deg); }
+    100% { transform: scale(1) rotate(0); }
   }
-  footer button {
+
+  .reward-line {
+    text-align: center;
+    font-size: clamp(16px, 4.6vw, 24px);
+    margin: 4% auto 0;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .reward-line .label { font-weight: 700; }
+  .done .reward-line { animation: wiggle .6s ease 2; }
+  .done .star.reward svg { animation: twinkle 1.2s ease-in-out infinite; }
+  @keyframes wiggle {
+    25% { transform: rotate(-3deg); }
+    75% { transform: rotate(3deg); }
+  }
+  @keyframes twinkle {
+    50% { transform: scale(1.12) rotate(8deg); }
+  }
+
+  .reset {
+    position: absolute;
+    right: 10px;
+    bottom: 6px;
     font: inherit;
-    color: var(--muted);
+    font-size: 15px;
+    color: var(--ink);
+    opacity: .45;
     background: none;
     border: none;
-    padding: 4px 6px;
-    margin-right: -6px;
-    border-radius: 4px;
+    padding: 2px 6px;
+    border-radius: 6px;
     cursor: pointer;
   }
-  footer button:hover { background: var(--line); color: var(--text); }
-  footer button.confirm { color: #eb5757; }
+  .reset:hover { opacity: .9; background: var(--hover); }
+  .reset.confirm { opacity: 1; }
 </style>
 </head>
 <body>
-  <main class="card">
-    <header>
-      <h1 id="name" contenteditable="true" spellcheck="false" title="Click to rename"></h1>
-      <div class="streak"><b id="streak">0</b> day streak</div>
-    </header>
-    <div class="grid" id="grid"></div>
-    <footer>
-      <span id="progress"></span>
-      <button id="reset" type="button">New card</button>
-    </footer>
+  <main class="paper" id="paper">
+    <div class="card">
+      <h1 id="title" class="editable" contenteditable="true" spellcheck="false" title="Click to rename"></h1>
+      <div class="stars" id="stars"></div>
+      <p class="reward-line"><span class="label">reward:</span>
+        <span id="reward" class="editable" contenteditable="true" spellcheck="false" title="Click to change the reward"></span></p>
+    </div>
+    <button class="reset" id="reset" type="button">new card</button>
   </main>
 
 <script>
-  const KEY = 'notionPunchcard.v1';
-  const LEN = 30;
+  const KEY = 'notionPunchcard.v2';
+  const COUNT = 10;
+  const DEFAULTS = { title: 'post on instagram', reward: 'placeholder reward', punched: [] };
 
-  const pad = n => String(n).padStart(2, '0');
-  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
-  const today = () => iso(new Date());
-
-  function freshCard(name) {
-    return { name: name || 'My habit', start: today(), punches: [] };
+  // Small seeded random generator, so the hand-drawn wobble looks the same every visit
+  function rng(seed) {
+    return () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
   }
+
+  // ---- Hand-drawn star shapes ----
+  function starPoints(r) {
+    const tilt = -90 + (r() - 0.5) * 26;
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const outer = i % 2 === 0;
+      const rad = outer ? 41 + r() * 7 : 15 + r() * 6;
+      const a = (tilt + i * 36 + (r() - 0.5) * 12) * Math.PI / 180;
+      pts.push([50 + rad * Math.cos(a), 52 + rad * Math.sin(a)]);
+    }
+    return pts;
+  }
+  const toPath = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L') + ' Z';
+  function starSVG(i) {
+    const r = rng(i * 7919 + 17);
+    const pts = starPoints(r);
+    // a second, slightly shifted pass makes it look like a doubled marker line
+    const echo = pts.map(([x, y]) => [x + (r() - 0.5) * 3.5, y + (r() - 0.5) * 3.5]);
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">
+      <path class="main" d="${toPath(pts)}"/>
+      <path class="echo" d="${toPath(echo)}"/>
+    </svg>`;
+  }
+
+  // ---- Saving ----
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.start && Array.isArray(s.punches)) return s;
+      if (s && Array.isArray(s.punched)) return { ...DEFAULTS, ...s };
     } catch (e) {}
-    return freshCard();
+    return { ...DEFAULTS, punched: [] };
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   }
-
   let state = load();
 
-  function currentStreak() {
-    const set = new Set(state.punches);
-    let d = today();
-    if (!set.has(d)) d = addDays(d, -1); // today isn't over yet, so the streak is still alive
-    let n = 0;
-    while (set.has(d)) { n++; d = addDays(d, -1); }
-    return n;
+  // ---- Drawing the card ----
+  const starsEl = document.getElementById('stars');
+  const titleEl = document.getElementById('title');
+  const rewardEl = document.getElementById('reward');
+
+  for (let i = 0; i < COUNT; i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'star' + (i === COUNT - 1 ? ' reward' : '');
+    b.dataset.i = i;
+    b.innerHTML = starSVG(i);
+    starsEl.appendChild(b);
   }
 
-  const grid = document.getElementById('grid');
-  const nameEl = document.getElementById('name');
-
-  function render(popDate) {
-    const t = today();
-    const set = new Set(state.punches);
-    grid.innerHTML = '';
-    for (let i = 0; i < LEN; i++) {
-      const date = addDays(state.start, i);
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'hole';
-      b.textContent = i + 1;
-      b.dataset.date = date;
-      const label = parse(date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-      b.title = label;
-      b.setAttribute('aria-label', `Day ${i + 1}, ${label}`);
-      if (set.has(date)) { b.classList.add('punched'); b.setAttribute('aria-pressed', 'true'); }
-      else b.setAttribute('aria-pressed', 'false');
-      if (date === t) b.classList.add('today');
-      if (date > t) b.disabled = true;
-      if (date === popDate) b.classList.add('pop');
-      grid.appendChild(b);
-    }
-    if (document.activeElement !== nameEl) nameEl.textContent = state.name;
-    document.getElementById('streak').textContent = currentStreak();
-    const done = state.punches.filter(d => d >= state.start && d <= addDays(state.start, LEN - 1)).length;
-    const over = t > addDays(state.start, LEN - 1);
-    document.getElementById('progress').textContent =
-      over ? `Card finished · ${done} / ${LEN} days` : `${done} / ${LEN} days`;
+  function render(popIndex) {
+    const set = new Set(state.punched);
+    starsEl.querySelectorAll('.star').forEach(b => {
+      const i = +b.dataset.i;
+      const on = set.has(i);
+      b.classList.toggle('punched', on);
+      b.classList.toggle('pop', i === popIndex);
+      b.setAttribute('aria-pressed', on);
+      b.setAttribute('aria-label', `Star ${i + 1}${i === COUNT - 1 ? ' (reward)' : ''}`);
+    });
+    if (document.activeElement !== titleEl) titleEl.textContent = state.title;
+    if (document.activeElement !== rewardEl) rewardEl.textContent = state.reward;
+    document.getElementById('paper').classList.toggle('done', set.size === COUNT);
   }
 
-  grid.addEventListener('click', e => {
-    const b = e.target.closest('.hole');
-    if (!b || b.disabled) return;
-    const d = b.dataset.date;
-    const i = state.punches.indexOf(d);
-    if (i === -1) state.punches.push(d); else state.punches.splice(i, 1);
+  starsEl.addEventListener('click', e => {
+    const b = e.target.closest('.star');
+    if (!b) return;
+    const i = +b.dataset.i;
+    const at = state.punched.indexOf(i);
+    if (at === -1) state.punched.push(i); else state.punched.splice(at, 1);
     save();
-    render(d);
+    render(i);
   });
 
-  nameEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); nameEl.blur(); }
-  });
-  nameEl.addEventListener('blur', () => {
-    state.name = nameEl.textContent.trim() || 'My habit';
-    save();
-    render();
-  });
+  // Editable title and reward
+  function wireEditable(el, field) {
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+    });
+    el.addEventListener('blur', () => {
+      state[field] = el.textContent.trim() || DEFAULTS[field];
+      save();
+      render();
+    });
+  }
+  wireEditable(titleEl, 'title');
+  wireEditable(rewardEl, 'reward');
 
-  // Two-click reset (Notion embeds can block confirm() dialogs)
+  // Two-click reset (Notion embeds can block confirm() pop-ups)
   const resetBtn = document.getElementById('reset');
   let resetTimer;
   resetBtn.addEventListener('click', () => {
     if (!resetBtn.classList.contains('confirm')) {
       resetBtn.classList.add('confirm');
-      resetBtn.textContent = 'Click again to start over';
+      resetBtn.textContent = 'click again to clear stars';
       resetTimer = setTimeout(() => {
         resetBtn.classList.remove('confirm');
-        resetBtn.textContent = 'New card';
+        resetBtn.textContent = 'new card';
       }, 3000);
       return;
     }
     clearTimeout(resetTimer);
     resetBtn.classList.remove('confirm');
-    resetBtn.textContent = 'New card';
-    state = freshCard(state.name);
+    resetBtn.textContent = 'new card';
+    state.punched = [];
     save();
     render();
   });
-
-  // Roll over to the next day if the page stays open past midnight
-  let lastDay = today();
-  setInterval(() => { if (today() !== lastDay) { lastDay = today(); render(); } }, 60000);
 
   render();
 </script>
