@@ -152,6 +152,20 @@
   .star.reward .outline,
   .star.reward .fill { background: var(--reward); }
 
+  /* Little decorative star clusters in the corners (set up in DECOR in the script) */
+  .deco-star {
+    position: absolute;
+    aspect-ratio: 1;
+    pointer-events: none;
+  }
+  .deco-star span {
+    position: absolute;
+    inset: 0;
+    background: var(--c);
+    -webkit-mask: var(--img) center / contain no-repeat;
+            mask: var(--img) center / contain no-repeat;
+  }
+
   .reward-line {
     font-family: "Reward Font", var(--hand);
     text-align: center;
@@ -222,6 +236,37 @@
       <span class="fill" style="--img: url('stars/Star${n}_fill.png')"></span>
       <span class="outline" style="--img: url('stars/Star${n}_outline.png')"></span>
     </span>`;
+  }
+
+  // ---- Corner decorations ----
+  // Each little star: which drawing (1–10), color, size in px,
+  // distance from the corner in px, and rotation in degrees.
+  const DECOR = [
+    // top right
+    { corner: 'top-right',   star: 2, color: 'blue',       size: 36, x: 16, y: 12, rotate: 14 },
+    { corner: 'top-right',   star: 6, color: 'reward',     size: 22, x: 58, y: 12, rotate: -22 },
+    { corner: 'top-right',   star: 8, color: 'green',      size: 18, x: 22, y: 50, rotate: 38 },
+    // bottom left
+    { corner: 'bottom-left', star: 4, color: 'dark-green', size: 34, x: 16, y: 14, rotate: -12 },
+    { corner: 'bottom-left', star: 9, color: 'light-blue', size: 23, x: 50, y: 34, rotate: 26 },
+    { corner: 'bottom-left', star: 5, color: 'pink',       size: 17, x: 22, y: 50, rotate: -40 },
+  ];
+  function drawDecor() {
+    const paper = document.getElementById('paper');
+    for (const d of DECOR) {
+      const el = document.createElement('span');
+      el.className = 'deco-star';
+      el.setAttribute('aria-hidden', 'true');
+      const [v, h] = d.corner.split('-');
+      el.style[v] = d.y + 'px';
+      el.style[h] = d.x + 'px';
+      el.style.width = d.size + 'px';
+      el.style.transform = `rotate(${d.rotate}deg)`;
+      el.style.setProperty('--c', `var(--${d.color})`);
+      el.innerHTML = `<span style="--img: url('stars/Star${d.star}_fill.png')"></span>
+        <span style="--img: url('stars/Star${d.star}_outline.png')"></span>`;
+      paper.appendChild(el);
+    }
   }
 
   // ---- Saving ----
@@ -311,6 +356,7 @@
     render();
   });
 
+  drawDecor();
   render();
 </script>
 </body>
