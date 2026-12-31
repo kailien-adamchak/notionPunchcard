@@ -20,14 +20,24 @@
     font-display: swap;
   }
 
+  /* Second font, used for the reward line at the bottom */
+  @font-face {
+    font-family: "Reward Font";
+    src: url("fonts/TAYBirdieRegular.woff2") format("woff2"),
+         url("fonts/TAYBirdieRegular.woff") format("woff"),
+         url("fonts/TAYBirdieRegular.otf") format("opentype");
+    font-display: swap;
+  }
+
   /* ---- Colors: change these to restyle the card ---- */
   :root {
     --paper: #fbf8f1;      /* off-white card */
     --shadow: 0 1px 2px rgba(40, 30, 20, .10), 0 6px 18px rgba(40, 30, 20, .14);
     --hover: rgba(0, 0, 0, .05);
-    --ink: #1c1418;        /* marker lines, stars, text */
+    --ink: #6b4030;        /* brown: text, button and ovals */
     --punch: #1c1418;      /* fill of a punched star (if it has no color below) */
     --reward: #f4b400;     /* the last (reward) star */
+    --oval: var(--ink);    /* ovals match the text */
 
     /* Star fill colors. Which star gets which color is set in
        STAR_COLORS near the top of the <script> below. */
@@ -82,6 +92,7 @@
   .editable:hover, .editable:focus { background: var(--hover); }
 
   h1 {
+    font-family: "Reward Font", var(--hand); /* to switch back to TAYBang!, delete this line */
     text-align: center;
     font-weight: 700;
     font-size: clamp(22px, 7vw, 40px);
@@ -94,12 +105,13 @@
   .stars {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 2% 1%;
-    width: 76%;      /* star size: smaller number = smaller stars */
-    margin: 0 auto;
+    gap: 12px 8px;
+    width: 92%;      /* oval size: smaller number = smaller ovals */
+    margin: 15px auto 0; /* first number = how far the ovals sit below the title */
   }
   .star {
-    aspect-ratio: 1;
+    position: relative;
+    aspect-ratio: 3 / 2;
     width: 100%;
     padding: 0;
     border: none;
@@ -108,27 +120,42 @@
     border-radius: 50%;
     -webkit-tap-highlight-color: transparent;
   }
-  .star:focus-visible { outline: 2px dashed var(--ink); outline-offset: -4px; }
+  .star:focus-visible { outline: 2px dashed var(--oval); outline-offset: 2px; }
+
+  /* The brown oval you punch */
+  .oval {
+    position: absolute;
+    inset: 16% 6%;
+    border: 1px solid var(--oval); /* oval line thickness */
+    border-radius: 50%;
+  }
 
   /* Your Procreate drawings are used as stencils, so the colors
      above decide what color the lines and scribble fill are. */
-  .art { position: relative; display: block; width: 100%; height: 100%; }
+  /* The star stamped on top of the oval when you punch it.
+     It's a bit taller than the oval so it pokes out, like a sticker. */
+  .art {
+    position: absolute;
+    inset: -22% 12%;         /* star size: more negative first number + smaller second = bigger star */
+    visibility: hidden;
+  }
+  .star.punched .art { visibility: visible; }
   .art span {
     position: absolute;
     inset: 0;
     -webkit-mask: var(--img) center / contain no-repeat;
             mask: var(--img) center / contain no-repeat;
   }
-  .art .outline { background: var(--ink); }
-  .art .fill { background: var(--star-color, var(--punch)); opacity: 0; }
-  .star.punched .fill { opacity: 1; }
+  .art .outline { background: var(--star-color, var(--ink)); } /* outline matches the fill */
+  .art .fill { background: var(--star-color, var(--punch)); }
 
   .star.reward .outline,
   .star.reward .fill { background: var(--reward); }
 
   .reward-line {
+    font-family: "Reward Font", var(--hand);
     text-align: center;
-    font-size: clamp(16px, 4.6vw, 24px);
+    font-size: clamp(14px, calc(4.6vw - 2px), 22px);
     margin: 4% auto 0;
     width: fit-content;
     max-width: 100%;
@@ -190,7 +217,8 @@
 
   // ---- Your hand-drawn stars (stars/StarN_outline.png and stars/StarN_fill.png) ----
   function starArt(n) {
-    return `<span class="art" aria-hidden="true">
+    return `<span class="oval" aria-hidden="true"></span>
+    <span class="art" aria-hidden="true">
       <span class="fill" style="--img: url('stars/Star${n}_fill.png')"></span>
       <span class="outline" style="--img: url('stars/Star${n}_outline.png')"></span>
     </span>`;
